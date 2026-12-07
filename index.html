@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة المذاكرة الذكية المتكاملة</title>
+    <!-- مكتبة قراءة ملفات PDF -->
+    <script src="https://cloudflare.com"></script>
+    <style>
+        :root {
+            --primary: #0f766e; /* اللون الأساسي (قابل للتغيير من الواجهة) */
+            --primary-light: #f0fdfa;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+        }
+        body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; line-height: 1.6; }
+        .container { max-width: 650px; margin: auto; }
+        
+        /* الشريط العلوي وتخصيص الهوية */
+        .header { display: flex; justify-content: space-between; align-items: center; background: var(--card); padding: 15px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); flex-wrap: wrap; gap: 10px; }
+        .brand { font-size: 1.2rem; font-weight: bold; color: var(--primary); }
+        .theme-picker { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+        .color-dot { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid #cbd5e1; }
+        
+        .card { background: var(--card); border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        h2 { font-size: 1.1rem; margin-top: 0; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; color: var(--primary); }
+        label { display: block; font-weight: bold; margin: 10px 0 5px; font-size: 0.9rem; }
+        select, input, textarea, button { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 1rem; margin-bottom: 10px; }
+        button { background: var(--primary); color: white; border: none; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        button:hover { opacity: 0.9; }
+        button.stop { background: #dc2626; }
+        button.secondary { background: #475569; }
+        button.google-btn { background: #2563eb; display: flex; align-items: center; justify-content: center; gap: 8px; width: auto; padding: 8px 15px; margin: 0; font-size: 0.9rem; }
+        
+        .timer-display { font-size: 2.8rem; font-weight: bold; text-align: center; color: var(--primary); margin: 15px 0; font-variant-numeric: tabular-nums; }
+        .flashcard { border: 2px solid var(--primary); border-radius: 10px; padding: 15px; margin-top: 10px; background: var(--primary-light); }
+        .answer { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--primary); color: #0f172a; font-weight: 500; }
+        .review-btns { display: flex; gap: 5px; margin-top: 10px; }
+        .review-btns button { padding: 8px; font-size: 0.85rem; margin: 0; }
+        .badge { display: inline-block; background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary); padding: 3px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; }
+        
+        .tabs { display: flex; gap: 5px; margin-bottom: 15px; overflow-x: auto; }
+        .tab-btn { background: #e2e8f0; color: #334155; margin: 0; white-space: nowrap; font-size: 0.9rem; padding: 10px; }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .hidden { display: none; }
+        .file-upload { border: 2px dashed var(--primary); padding: 15px; text-align: center; border-radius: 8px; background: var(--primary-light); cursor: pointer; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- الهوية وتسجيل الدخول -->
+    <div class="header">
+        <div class="brand" id="platformTitle">🎓 منصتي الذكية للمذاكرة</div>
+        
+        <div class="theme-picker">
+            <span>الهوية:</span>
+            <div class="color-dot" style="background:#0f766e;" onclick="setTheme('#0f766e', '#f0fdfa')"></div>
+            <div class="color-dot" style="background:#1d4ed8;" onclick="setTheme('#1d4ed8', '#eff6ff')"></div>
+            <div class="color-dot" style="background:#7e22ce;" onclick="setTheme('#7e22ce', '#faf5ff')"></div>
+            <div class="color-dot" style="background:#b45309;" onclick="setTheme('#b45309', '#fffbeb')"></div>
+        </div>
+
+        <div id="authSection">
+            <button class="google-btn" id="loginBtn" onclick="loginWithGoogle()">🔑 دخول بحساب Google</button>
+            <div id="userInfo" class="hidden" style="font-size: 0.85rem; font-weight: bold;">
+                <span id="userName"></span> | <a href="#" onclick="logout()" style="color:#dc2626;">خروج</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- التبويبات -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('waves', this)">1. الموجات والمؤقت</button>
+        <button class="tab-btn" onclick="switchTab('study', this)">2. رفع PDF والتلخيص</button>
+        <button class="tab-btn" onclick="switchTab('review', this)">3. مراجعتي (<span id="dueCount">0</span>)</button>
+        <button class="tab-btn" onclick="switchTab('community', this)">4. بطاقات الطلاب 🌐</button>
+    </div>
+
+    <!-- القسم الأول: الموجات والمؤقت -->
+    <div id="tab-waves" class="card">
+        <h2>🎧 جلسة التركيز والموجات الصوتية</h2>
+        <p style="font-size: 0.85rem; color: #64748b;">استخدم سماعات الأذن للحصول على تأثير النبضات بكلتا الأذنين (Binaural Beats).</p>
+        
+        <label>نوع الموجة حسب مرحلة المذاكرة:</label>
+        <select id="waveType">
+            <option value="10">موجات ألفا (10 Hz) - للقراءة والفهم العميق</option>
+            <option value="20">موجات بيتا (20 Hz) - للتركيز وحل الأسئلة</option>
+            <option value="40">موجات جاما (40 Hz) - للمراجعة السريعة وتنشيط الذاكرة</option>
+        </select>
+
+        <label>مدة الجلسة:</label>
+        <select id="sessionTime">
+            <option value="15">15 دقيقة (مراجعة سريعة)</option>
+            <option value="25" selected>25 دقيقة (تقنية بومودورو)</option>
+            <option value="45">45 دقيقة (دراسة معمقة)</option>
+        </select>
+
+        <div class="timer-display" id="timerDisplay">25:00</div>
+
+        <button id="startBtn" onclick="startSession()">▶️ بدء الجلسة وتشغيل الموجة</button>
+        <button id="stopBtn" class="stop hidden" onclick="stopSession()">⏹️ إيقاف الجلسة</button>
+    </div>
+
+    <!-- القسم الثاني: رفع PDF والتلخيص -->
+    <div id="tab-study" class="card hidden">
+        <h2>📄 رفع ملف PDF واستخراج البطاقات</h2>
+        
+        <label>مفتاح Gemini API:</label>
+        <input type="password" id="apiKey" placeholder="الصق مفتاح Gemini API هنا..." onchange="saveApiKey()">
+
+        <div class="file-upload" onclick="document.getElementById('pdfInput').click()">
+            📁 اضغط هنا لاختيار ملف <strong>PDF</strong> من جهازك
+            <input type="file" id="pdfInput" accept="application/pdf" class="hidden" onchange="extractPDFText(event)">
+            <div id="pdfStatus" style="font-size: 0.85rem; margin-top: 5px; color: var(--primary);"></div>
+        </div>
+
+        <label>النص المستخرج (يمكنك التعديل عليه أو لصق نص مباشرة):</label>
+        <textarea id="lessonText" rows="6" placeholder="سيظهر نص ملف PDF هنا تلقائياً..."></textarea>
+
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+            <input type="checkbox" id="sharePublic" style="width: auto; margin: 0;" checked>
+            <label for="sharePublic" style="margin: 0; font-weight: normal;">مشاركة البطاقات في مكتبة الطلاب العامة (يتطلب تسجيل الدخول)</label>
+        </div>
+
+        <button id="analyzeBtn" onclick="analyzeLesson()">✨ لخّص الدرس واستخرج البطاقات</button>
+
+        <div id="aiResult" class="hidden" style="margin-top: 20px;">
+            <h3>📝 الملخص المركز (استخدم معه موجات ألفا):</h3>
+            <div id="summaryOutput" style="background: #f1f5f9; padding: 12px; border-radius: 8px; white-space: pre-line;"></div>
+            
+            <h3 style="margin-top: 15px;">🗂️ البطاقات المستخرجة:</h3>
+            <div id="newCardsOutput"></div>
+        </div>
+    </div>
+
+    <!-- القسم الثالث: المراجعة المتباعدة -->
+    <div id="tab-review" class="card hidden">
+        <h2>📅 بطاقات المراجعة المستحقة اليوم</h2>
+        <div id="reviewContainer"></div>
+    </div>
+
+    <!-- القسم الرابع: مكتبة الطلاب المشتركة -->
+    <div id="tab-community" class="card hidden">
+        <h2>🌐 بطاقات شاركها الطلاب سحابياً</h2>
+        <p style="font-size: 0.85rem; color: #64748b;">يمكنك استعراض أحدث البطاقات التي أنشأها الطلاب وإضافتها لجدول مراجعتك.</p>
+        <button class="secondary" onclick="loadCommunityCards()">🔄 تحديث القائمة</button>
+        <div id="communityContainer"></div>
+    </div>
+</div>
+
+<!-- ربط Firebase للمصادقة وقاعدة البيانات السحابية -->
+<script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://gstatic.com";
+    import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit } from "https://gstatic.com";
+
+    // ⚠️ استبدل هذه البيانات ببيانات مشروعك من لوحة تحكم Firebase
+    const firebaseConfig = {
+        apiKey: "YOUR_FIREBASE_API_KEY",
+        authDomain: "YOUR_https://firebaseapp.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_https://appspot.com",
+        messagingSenderId: "YOUR_SENDER_ID",
+        appId: "YOUR_APP_ID"
+    };
+
+    let auth, db, currentUser = null;
+    try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
